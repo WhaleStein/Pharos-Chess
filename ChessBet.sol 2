@@ -1,0 +1,59 @@
+
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.20;
+
+contract ChessBet {
+    address public owner;
+
+    struct Game {
+        address player1;
+        address player2;
+        uint256 betAmount;
+        bool active;
+        address winner;
+    }
+
+    uint256 public gameCount;
+    mapping(uint256 => Game) public games;
+
+    constructor() {
+        owner = msg.sender;
+    }
+
+    function createGame() external payable returns (uint256) {
+        require(msg.value > 0, "Bet required");
+
+        gameCount++;
+        games[gameCount] = Game({
+            player1: msg.sender,
+            player2: address(0),
+            betAmount: msg.value,
+            active: true,
+            winner: address(0)
+        });
+
+        return gameCount;
+    }
+
+    function joinGame(uint256 gameId) external payable {
+        Game storage g = games[gameId];
+        require(g.active, "Inactive game");
+        require(g.player2 == address(0), "Already joined");
+        require(msg.value == g.betAmount, "Must match bet");
+
+        g.player2 = msg.sender;
+    }
+
+    function declareWinner(uint256 gameId, address winner) external {
+        require(msg.sender == owner, "Only admin");
+
+        Game storage g = games[gameId];
+        require(g.active, "Not active");
+
+        g.winner = winner;
+        g.active = false;
+
+        uint256 pot = g.betAmount * 2;
+        payable(winner).transfer(pot);
+    }
+}
